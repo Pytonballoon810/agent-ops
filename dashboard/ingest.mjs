@@ -10,11 +10,11 @@ import path from 'node:path'
 import os from 'node:os'
 import { fileURLToPath } from 'node:url'
 import { DatabaseSync } from 'node:sqlite'
+import { pricesPath } from './platform.mjs'
 
 const HOME = os.homedir()
 export const PROJECTS = path.join(HOME, '.claude', 'projects')
 export const DB_PATH = path.join(path.dirname(fileURLToPath(import.meta.url)), 'routing.db')
-const PRICES_PATH = path.join(process.env.LOCALAPPDATA || path.join(HOME, 'AppData', 'Local'), 'boost', 'litellm-prices.json')
 
 // What every row is priced against to say what routing saved: the same tokens at Opus rates.
 // That is a derived figure — a smaller model spends a different number of tokens on the same job.
@@ -54,7 +54,7 @@ export function parseLabel(label, agentType) {
 let prices = null
 function loadPrices() {
   if (prices) return prices
-  try { prices = JSON.parse(fs.readFileSync(PRICES_PATH, 'utf8')) } catch { prices = {} }
+  try { prices = JSON.parse(fs.readFileSync(pricesPath(), 'utf8')) } catch { prices = {} }
   return prices
 }
 // Returns the price entry and the id it was found under. Boost's table is LiteLLM's and lags new

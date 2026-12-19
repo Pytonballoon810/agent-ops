@@ -5,7 +5,7 @@
 **See what your Claude Code agents cost, and steer them to the cheapest model that does the job.**
 
 [![License: AGPL v3](https://img.shields.io/badge/license-AGPL--3.0-blue.svg)](LICENSE)
-![Platform: Windows](https://img.shields.io/badge/platform-Windows-0078D4)
+![Platform: Windows | Linux](https://img.shields.io/badge/platform-Windows%20%7C%20Linux-0078D4)
 ![Node 22.13+](https://img.shields.io/badge/node-%E2%89%A522.13-339933)
 ![Dependencies: none](https://img.shields.io/badge/dependencies-none-brightgreen)
 
@@ -38,7 +38,7 @@ transcripts Claude Code already writes.
 
 | Need | Why |
 |---|---|
-| **Windows 10 / 11** | The autostart is a Scheduled Task launched through `wscript`; the server finds Boost with `tasklist` and `netstat`, and opens the page with `rundll32`. Boost's price table is read from `%LOCALAPPDATA%\boost`. It has only been run on Windows. |
+| **Windows 10 / 11, or Linux** | `dashboard/platform.mjs` holds the differences. Windows: autostart is a Scheduled Task, Boost is found with `tasklist` and `netstat`. Linux: Boost is found with `ss` (iproute2), the page opens with `xdg-open`, and you start the server yourself (see [Linux](#linux)). Linux support is new and has not been run against a real `boost ui` there yet. |
 | **Node.js 22.13 or newer** | The usage database is Node's built-in `node:sqlite`, which is only available without a flag from 22.13. That is also why there is no `npm install`: the project has no dependencies. |
 | **[Claude Code](https://claude.com/claude-code)** | It writes the session transcripts (`~/.claude/projects/**`) that every figure is computed from, and its Workflow tool is what the routing rules and `templates/route.js` are written for. |
 | **JFrog Boost**, with `boost ui` running | The panes are injected into Boost's own page rather than a second dashboard, and prices come from Boost's `litellm-prices.json`. The server proxies the running `boost ui`; Boost's binary is never modified, so a Boost update cannot erase the panes. Without Boost the page shows "Boost dashboard not found". |
@@ -64,6 +64,29 @@ From then on the server starts at logon and opens that page whenever a new `boos
 .\uninstall.ps1          # removes the task and stops the server; leaves the code and dashboard\routing.db
 ```
 
+### Linux
+
+There is no installer; run `node dashboard/server.mjs`, or let systemd keep it up with
+`~/.config/systemd/user/agent-ops.service`:
+
+```ini
+[Unit]
+Description=agent-ops dashboard
+PartOf=graphical-session.target
+After=graphical-session.target
+
+[Service]
+ExecStart=/usr/bin/node %h/agent-ops/dashboard/server.mjs
+Restart=on-failure
+
+[Install]
+WantedBy=graphical-session.target
+```
+
+```bash
+systemctl --user enable --now agent-ops
+```
+
 ---
 
 ## The dashboard
@@ -79,7 +102,7 @@ flowchart LR
     S --> P["Boost's page<br/>+ 3 injected panes"]
 ```
 
-The server finds `boost ui` (from `boost.exe`'s listening ports, or `BOOST_URL`), proxies it, and
+The server finds `boost ui` (from Boost's listening ports, or `BOOST_URL`), proxies it, and
 injects scripts into the page. It binds to `127.0.0.1` only.
 
 ### Agent usage
@@ -213,6 +236,7 @@ not judged. None of these figures is a bill.
 |---|---|---|
 | `ROUTING_PORT` | `56300` | Port the server listens on (set for you by `install.ps1 -Port`) |
 | `BOOST_URL` | *found automatically* | Point at a `boost ui` instead of discovering it |
+| `BOOST_DATA_DIR` | *found automatically* | Folder holding Boost's `litellm-prices.json` |
 | `ROUTING_NO_OPEN` | *unset* | `1` stops the page opening when `boost ui` starts |
 | `JEV_INTERVAL_MS` | `300000` | How often the skill router re-reads changed transcripts |
 

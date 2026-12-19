@@ -23,7 +23,7 @@ const POINTER = path.join(REPO, 'rules', 'global-pointer.md')
 // The pointer is a template: `{{AGENT_OPS_DIR}}` becomes wherever this repo was cloned, so the
 // installed rule names a path that exists on this machine.
 export function renderPointer() {
-  return fs.readFileSync(POINTER, 'utf8').replaceAll('{{AGENT_OPS_DIR}}', () => REPO)
+  return fs.readFileSync(POINTER, 'utf8').replaceAll('{{AGENT_OPS_DIR}}', () => REPO.replaceAll('\\', '/'))
 }
 
 export function readToggles() {

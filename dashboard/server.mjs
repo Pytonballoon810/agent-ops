@@ -10,12 +10,12 @@
 import http from 'node:http'
 import fs from 'node:fs'
 import path from 'node:path'
-import { execFileSync, execFile } from 'node:child_process'
 import { openDb, ingest, ingestUsage, tier, priceFor } from './ingest.mjs'
 import os from 'node:os'
 import { fileURLToPath } from 'node:url'
 import { evaluate, windowed, lastSnapshot } from './jev.mjs'
 import { readToggles, setToggle } from './toggles.mjs'
+import { boostListeners, openPage } from './platform.mjs'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 const PORT = Number(process.env.ROUTING_PORT || 56300)
@@ -33,27 +33,18 @@ function jevRefresh() {
 const db = openDb()
 let lastIngest = 0
 
-// `boost ui` picks a new port each launch; find it by asking which of boost.exe's listening
+// `boost ui` picks a new port each launch; find it by asking which of Boost's listening
 // ports answers Boost's own API.
 let boostUrl = process.env.BOOST_URL || null
 async function discoverBoost() {
   if (process.env.BOOST_URL) return process.env.BOOST_URL
   try {
-    const pids = new Set(execFileSync('tasklist', ['/FO', 'CSV', '/NH', '/FI', 'IMAGENAME eq boost.exe'], { encoding: 'utf8' })
-      .split('\n').map(l => l.split('","')[1]).filter(Boolean))
-    const ports = execFileSync('netstat', ['-ano', '-p', 'tcp'], { encoding: 'utf8' }).split('\n')
-      .map(l => l.trim().split(/\s+/))
-      .filter(c => c[3] === 'LISTENING' && pids.has(c[4]) && c[1].startsWith('127.0.0.1:'))
-      .map(c => c[1].split(':')[1])
-    const listeners = execFileSync('netstat', ['-ano', '-p', 'tcp'], { encoding: 'utf8' }).split('\n')
-      .map(l => l.trim().split(/\s+/))
-      .filter(c => c[3] === 'LISTENING' && pids.has(c[4]) && c[1].startsWith('127.0.0.1:'))
-    for (const port of ports) {
+    for (const { port, pid } of boostListeners()) {
       try {
         // Any answer at all means a Boost dashboard: newer versions need not keep /api/feature-flags.
         const r = await fetch(`http://127.0.0.1:${port}/`, { signal: AbortSignal.timeout(2500) })
         if (r.ok && /boost/i.test(await r.text())) {
-          boostPid = listeners.find(c => c[1] === `127.0.0.1:${port}`)?.[4] || null
+          boostPid = pid
           return `http://127.0.0.1:${port}`
         }
       } catch {}
@@ -319,7 +310,7 @@ async function watchBoost() {
   if (port !== watchedPort || fresh) {
     if (!process.env.BOOST_URL) boostUrl = url
     if (!first && fresh && !process.env.ROUTING_NO_OPEN) {
-      execFile('rundll32', ['url.dll,FileProtocolHandler', `http://127.0.0.1:${PORT}/`], () => {})
+      openPage(`http://127.0.0.1:${PORT}/`)
       log(`new boost ui (pid ${pid}) on ${port}; opened the combined page`)
     } else {
       log(`${first ? 'adopted' : 'found again'} boost ui (pid ${pid}) on ${port}`)
